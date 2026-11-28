@@ -206,6 +206,3 @@ path has not been exercised against a real exchange in this repository.
 - **Single asset, single timeframe, single period were used to choose parameters and report results.** See the out-of-sample section above.
 - **No slippage differentiation for stop-outs.** Real stop-loss fills during fast moves/flash-crashes often slip more than the flat 0.02% assumed here for every exit.
 
-## Contacts
-
-Telegram: @KDR_98
