@@ -31,12 +31,12 @@ Walks forward bar by bar, no lookahead:
 
 - Every 30 bars (5 days, 4h candles), re-screens the universe: Engle-Granger cointegration (p < 0.05), half-life under 200 bars, pair beta vs BTC under 0.1. Hedge ratio fixed at the rescan value until the next one.
 - Every bar, computes a z-score per eligible pair from a trailing 200-bar window.
-- Entry at |z| >= 2, exit at |z| <= 0.5. Sizing splits 5% of capital between the two legs by inverse volatility.
+- Entry at |z| >= 2, exit at |z| <= 0.5. Sizing splits 5% of capital between the two legs in the ratio 1 : hedge, so the dollar legs reproduce the spread `log(P1) - hedge * log(P2)` that was screened and z-scored (pairs with a non-positive hedge ratio are skipped).
 
 Added on top, since the original design didn't specify risk management:
 
 - Hard stop at |z| >= 4, max holding period of 60 bars.
-- Stop-loss at 1% of capital per pair (the design doc names this figure, but the sizing formula it specifies doesn't enforce it, so it's implemented as an actual stop instead).
+- Stop-loss at 1% of capital per pair (the design doc names this figure but the sizing formula it specifies doesn't enforce it, so it's implemented as an actual stop instead).
 - Position closes if the pair fails the cointegration screen at a rescan while open.
 - 5bps taker fee + 5bps slippage per fill, both legs, both sides. Funding rate is not modeled (not in the dataset), so real performance would likely run somewhat worse than backtested.
 
@@ -47,6 +47,16 @@ The cointegration test uses a fixed ADF lag for speed (`maxlag=1`), checked agai
 4h klines, 328 symbols, 2024-05-24 to 2025-10-24, clean (no dupes, no gaps). Universe is the 60 most liquid symbols with full history for the period, 1770 possible pairs.
 
 ## Results
+
+> **The numbers below are stale.** They were produced before three fixes: (1) leg sizes used inverse
+> volatility scaling on top of the hedge ratio, so the traded portfolio was not the screened spread, and
+> the "beta 0.007" was measured on the spread, not on the portfolio that was traded; (2) the trading
+> universe was chosen using the whole file including the tested period (look-ahead and survivorship
+> bias); (3) the cost of the forced close at the end of the data was missing from the equity curve.
+> The 328-symbol CSV these results used is not part of this repository, so they have not been re-run.
+> Re-run `scripts/run_backtest.py` on your data (the universe is now chosen from the first
+> `--selection-days` days only, and trading starts after them) before quoting any figure from this section.
+
 
 $100,000 starting capital, 2024-05-23 to 2025-10-23 (~1.4 years):
 
@@ -99,6 +109,38 @@ Fewer, higher-conviction entries with a wider stop takes this from clearly losin
 - Funding rate, not modeled at all here.
 - Slippage assumptions (5bps) are a guess, not measured from order book depth.
 - What's actually driving the screen-failed churn, since window length wasn't it.
+
+## Live bot fixes beyond the backtest engine
+
+Six more issues in `bot/` (not the backtest), found checking the project against the original audit
+a second time:
+
+- **The screen re-ran every cycle, ignoring `rescan_step_bars`.** The field existed in config and in
+  a test fixture, but `run_cycle` never read it - it called the CPU-bound cointegration screen on
+  every single cycle, not every `rescan_step_bars` bars like the backtest does. The screen result is
+  now persisted (`db.get_screen_state`/`save_screen_state`) and only recomputed when enough bars have
+  passed, surviving a process restart.
+- **A position whose leg fell out of the ranked universe stopped being fetched at all**, so it could
+  not be priced, exited, or counted toward exposure. `run_cycle` now always fetches data for the
+  union of the current universe and whatever is already open (but still only *screens* the ranked
+  universe for new entries).
+- **A retry after a timeout had no idempotency key** - if the first request actually reached Binance
+  and filled but the response was lost, the retry created a second, real order. Each order attempt
+  now carries one `newClientOrderId`, reused on every retry of that same attempt.
+- **PnL and entry/exit prices used the pre-trade snapshot price, not the real fill.** A market order
+  can fill away from the last known close; `PositionManager` now reads the actual average fill price
+  from the order response.
+- **Cancelling a position's protective stop cancelled every resting order on that symbol**, which
+  would also cancel another pair's stop if it happened to share a leg. The stop order's own id is now
+  persisted and cancelled specifically; a symbol-wide cancel is only a fallback when no id was
+  recorded.
+- **Nothing stopped the same symbol from being committed to two open pairs at once.** Binance Futures
+  nets exposure per symbol (one-way mode), so two pairs sharing a leg would not be two independent
+  positions on the exchange the way the bot's own bookkeeping assumes. A new pair is now skipped if
+  either leg is already in an open position.
+
+`tests/test_live_bot_fixes.py` (10 tests) covers all six, still with no real exchange involved (see
+the no-network note in `tests/test_bot_cycle.py`).
 
 ## Running it
 
