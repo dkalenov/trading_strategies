@@ -113,6 +113,15 @@ def download_klines(symbol, interval, start_date, end_date, klines_dir='klines')
 
 # ── Backtest engine ────────────────────────────────────────────────────
 
+def funding_settlements_between(entry_time, exit_time) -> int:
+    """Number of perpetual funding settlements (00:00, 08:00, 16:00 UTC) crossed
+    while a position was open, instead of counting 8h blocks from the entry time."""
+    period = 8 * 3600
+    t0 = int(pd.Timestamp(entry_time).timestamp())
+    t1 = int(pd.Timestamp(exit_time).timestamp())
+    return max(0, t1 // period - t0 // period)
+
+
 class Backtester:
     def __init__(self, initial_capital=10000, risk_pct=0.01,
                  leverage=10, commission=0.00055, slippage=0.0002,
@@ -168,7 +177,7 @@ class Backtester:
         if use_trend_filter or min_strength > 0 or min_atr_pct > 0 or patterns_only:
             df = apply_filters(df, ema_fast=ema_fast, ema_slow=ema_slow,
                                min_strength=min_strength, min_atr_pct=min_atr_pct,
-                               patterns_only=patterns_only)
+                               patterns_only=patterns_only, use_trend_filter=use_trend_filter)
 
         df = df.dropna(subset=['ATR'])
 
@@ -260,8 +269,7 @@ class Backtester:
                     exit_commission = notional * self.commission
                     exit_slippage = notional * self.slippage
 
-                    hours_held = (timestamp - position['entry_time']).total_seconds() / 3600
-                    funding_periods = int(hours_held // 8)
+                    funding_periods = funding_settlements_between(position['entry_time'], timestamp)
                     funding_cost = notional * self.funding_rate_per_8h * funding_periods
 
                     net_pnl = gross_pnl - position['entry_commission'] - exit_commission - exit_slippage - funding_cost
@@ -346,8 +354,7 @@ class Backtester:
                 gross_pnl = (exit_price - position['entry_price']) * position['quantity']
             else:
                 gross_pnl = (position['entry_price'] - exit_price) * position['quantity']
-            hours_held = (df.index[-1] - position['entry_time']).total_seconds() / 3600
-            funding_periods = int(hours_held // 8)
+            funding_periods = funding_settlements_between(position['entry_time'], df.index[-1])
             funding_cost = position['notional'] * self.funding_rate_per_8h * funding_periods
             net_pnl = gross_pnl - position['entry_commission'] - position['notional'] * self.commission - position['notional'] * self.slippage - funding_cost
             trades.append({
@@ -363,6 +370,9 @@ class Backtester:
                 'bars_held': len(df) - 1 - position['entry_bar'],
             })
             capital += net_pnl
+            equity[-1] = capital  # final equity includes the closing costs
+            peak = max(peak, capital)
+            max_dd = max(max_dd, (peak - capital) / peak * 100 if peak > 0 else 0)
 
         return self._compute_stats(trades, equity, max_dd), trades
 
@@ -453,7 +463,8 @@ if __name__ == '__main__':
     parser.add_argument('--capital', type=float, default=10000)
     parser.add_argument('--leverage', type=int, default=10, help='Max leverage cap (rarely binds — position size is risk-based)')
     parser.add_argument('--commission', type=float, default=0.00055, help='Taker fee, default = Bybit standard rate')
-    parser.add_argument('--no-trend-filter', action='store_true', help='Disable EMA trend filter')
+    parser.add_argument('--min-atr-pct', type=float, default=0.3, help='Min ATR as %% of price (0 disables)')
+    parser.add_argument('--no-trend-filter', action='store_true', help='Disable EMA trend filter only; strength and ATR%% filters stay active')
     parser.add_argument('--patterns-only', nargs='+', default=None,
                         help='Only trade these patterns (e.g. three_white_soldiers morning_star)')
     parser.add_argument('--baseline', action='store_true', help='Run without filters (baseline)')
@@ -480,6 +491,7 @@ if __name__ == '__main__':
                         leverage=args.leverage, commission=args.commission)
         stats, trades = bt.run(df, sl_atr=args.sl_atr, tp_atr=args.tp_atr,
                                min_strength=args.min_strength,
+                               min_atr_pct=args.min_atr_pct,
                                use_trend_filter=not args.no_trend_filter,
                                patterns_only=args.patterns_only,
                                next_bar_entry=not args.old_entry_timing)

@@ -1,0 +1,115 @@
+
+======================================================================
+  Candle Pattern Bot — BTCUSDT 5m
+======================================================================
+  Mode:     DRY RUN (mainnet)
+  SL/TP:    2.0x / 4.0x ATR
+  Leverage: 10x
+  Risk:     1.0%
+  Trend:    ON (EMA-50/200)
+  Strength: 1.3
+  DEBUG:    ON (force trade every candle)
+======================================================================
+  Warmup: 250 bars, ATR=23.3714
+
+  Waiting for signals... (Ctrl+C to stop)
+
+  WS connected: kline.5.BTCUSDT
+  [17:05:00] [DEBUG] Sell @ 64474.10 qty=22.581 ATR=22.14
+  [17:10:00] [DEBUG] Buy @ 64475.80 qty=25.821 ATR=19.36
+  [17:15:00] [DEBUG] Sell @ 64472.70 qty=28.192 ATR=17.74
+  [17:20:00] [DEBUG] Buy @ 64467.60 qty=28.677 ATR=17.44
+  [17:25:00] [DEBUG] Sell @ 64503.30 qty=29.499 ATR=16.95
+  [17:30:00] [DEBUG] Buy @ 64486.70 qty=28.067 ATR=17.81
+  [17:35:01] [DEBUG] Sell @ 64505.00 qty=26.677 ATR=18.74
+  [17:40:00] [DEBUG] Buy @ 64517.90 qty=28.432 ATR=17.59
+  WS error: [WinError 10054] An existing connection was forcibly closed by the remote host
+  WS closed
+  WS reconnecting in 5s...
+  WS connected: kline.5.BTCUSDT
+  [17:45:00] [DEBUG] Sell @ 64519.00 qty=31.461 ATR=15.89
+  [17:50:00] [DEBUG] Buy @ 64486.50 qty=25.408 ATR=19.68
+  [17:55:00] [DEBUG] Sell @ 64497.90 qty=24.613 ATR=20.31
+  [18:00:00] [DEBUG] Buy @ 64485.50 qty=24.255 ATR=20.61
+  [18:05:00] [DEBUG] Sell @ 64497.90 qty=23.256 ATR=21.50
+  [18:10:00] [DEBUG] Buy @ 64477.20 qty=23.279 ATR=21.48
+  [18:15:00] [DEBUG] Sell @ 64474.90 qty=23.295 ATR=21.46
+  [18:20:00] [DEBUG] Buy @ 64495.80 qty=23.041 ATR=21.70
+  [18:25:00] [DEBUG] Sell @ 64475.80 qty=22.494 ATR=22.23
+  [18:30:00] [DEBUG] Buy @ 64467.40 qty=25.594 ATR=19.54
+  [18:35:00] [DEBUG] Sell @ 64463.50 qty=26.83 ATR=18.64
+  [18:40:00] [DEBUG] Buy @ 64460.70 qty=28.595 ATR=17.49
+  [18:45:00] [DEBUG] Sell @ 64466.30 qty=28.606 ATR=17.48
+  [18:50:00] [DEBUG] Buy @ 64478.10 qty=26.435 ATR=18.91
+  [18:55:00] [DEBUG] Sell @ 64472.50 qty=32.864 ATR=15.21
+  [19:00:00] [DEBUG] Buy @ 64479.80 qty=33.317 ATR=15.01
+  [19:05:00] [DEBUG] Sell @ 64528.00 qty=28.914 ATR=17.29
+  [19:10:00] [DEBUG] Buy @ 64553.60 qty=22.04 ATR=22.69
+  [19:15:00] [DEBUG] Sell @ 64569.30 qty=21.065 ATR=23.74
+  [19:20:00] [DEBUG] Buy @ 64507.70 qty=17.28 ATR=28.94
+  [19:25:00] [DEBUG] Sell @ 64542.40 qty=15.737 ATR=31.77
+  [19:30:00] [DEBUG] Buy @ 64547.20 qty=15.734 ATR=31.78
+  [19:35:00] [DEBUG] Sell @ 64517.30 qty=14.964 ATR=33.41
+  [19:40:00] [DEBUG] Buy @ 64499.50 qty=14.182 ATR=35.26
+  [19:45:00] [DEBUG] Sell @ 64462.60 qty=13.382 ATR=37.36
+  [19:50:00] [DEBUG] Buy @ 64423.80 qty=12.438 ATR=40.20
+  [19:55:00] [DEBUG] Sell @ 64452.80 qty=11.81 ATR=42.34
+  [20:00:00] [DEBUG] Buy @ 64430.00 qty=11.591 ATR=43.14
+  [20:05:00] [DEBUG] Sell @ 64388.10 qty=10.898 ATR=45.88
+  [20:10:00] [DEBUG] Buy @ 64382.10 qty=11.388 ATR=43.91
+  [20:15:00] [DEBUG] Sell @ 64386.20 qty=12.922 ATR=38.69
+  [20:20:00] [DEBUG] Buy @ 64437.60 qty=12.882 ATR=38.81
+  [20:25:00] [DEBUG] Sell @ 64462.10 qty=13.75 ATR=36.36
+  [20:30:00] [DEBUG] Buy @ 64440.60 qty=14.365 ATR=34.81
+  [20:35:00] [DEBUG] Sell @ 64442.50 qty=13.826 ATR=36.16
+  [20:40:00] [DEBUG] Buy @ 64449.90 qty=13.82 ATR=36.18
+  [20:45:00] [DEBUG] Sell @ 64530.30 qty=12.525 ATR=39.92
+  [20:50:00] [DEBUG] Buy @ 64504.50 qty=12.37 ATR=40.42
+  [20:55:00] [DEBUG] Sell @ 64485.70 qty=13.158 ATR=38.00
+  [21:00:00] [DEBUG] Buy @ 64488.20 qty=14.082 ATR=35.51
+  [21:05:00] [DEBUG] Sell @ 64588.00 qty=12.193 ATR=41.01
+  [21:10:00] [DEBUG] Buy @ 64656.10 qty=10.078 ATR=49.61
+  [21:15:00] [DEBUG] Sell @ 64679.50 qty=9.456 ATR=52.88
+  [21:20:00] [DEBUG] Buy @ 64634.50 qty=9.125 ATR=54.79
+  [21:25:00] [DEBUG] Sell @ 64621.10 qty=9.512 ATR=52.56
+  [21:30:00] [DEBUG] Buy @ 64606.90 qty=9.687 ATR=51.61
+  [21:35:00] [DEBUG] Sell @ 64626.00 qty=9.257 ATR=54.01
+  [21:40:00] [DEBUG] Buy @ 64629.70 qty=9.179 ATR=54.47
+  [21:45:00] [DEBUG] Sell @ 64657.20 qty=8.709 ATR=57.41
+  [21:50:00] [DEBUG] Buy @ 64660.60 qty=8.657 ATR=57.76
+  [21:55:00] [DEBUG] Sell @ 64676.50 qty=8.953 ATR=55.85
+  [22:00:00] [DEBUG] Buy @ 64686.60 qty=8.743 ATR=57.19
+  [22:05:00] [DEBUG] Sell @ 64688.50 qty=7.768 ATR=64.36
+  [22:10:00] [DEBUG] Buy @ 64664.90 qty=7.884 ATR=63.42
+  [22:15:00] [DEBUG] Sell @ 64640.90 qty=9.547 ATR=52.37
+  [22:20:00] [DEBUG] Buy @ 64730.50 qty=8.97 ATR=55.74
+  [22:25:00] [DEBUG] Sell @ 64734.90 qty=9.18 ATR=54.46
+  [22:30:00] [DEBUG] Buy @ 64728.50 qty=9.137 ATR=54.72
+  [22:35:00] [DEBUG] Sell @ 64715.00 qty=9.098 ATR=54.96
+  [22:40:00] [DEBUG] Buy @ 64774.30 qty=8.95 ATR=55.86
+  [22:45:00] [DEBUG] Sell @ 64776.20 qty=9.103 ATR=54.93
+  [22:50:00] [DEBUG] Buy @ 64739.20 qty=9.417 ATR=53.09
+  [22:55:00] [DEBUG] Sell @ 64736.70 qty=9.915 ATR=50.43
+  [23:00:00] [DEBUG] Buy @ 64733.20 qty=9.73 ATR=51.39
+  [23:05:00] [DEBUG] Sell @ 64703.30 qty=9.366 ATR=53.39
+  [23:10:00] [DEBUG] Buy @ 64665.70 qty=10.476 ATR=47.73
+  [23:15:00] [DEBUG] Sell @ 64690.80 qty=11.195 ATR=44.66
+  [23:20:00] [DEBUG] Buy @ 64716.60 qty=10.384 ATR=48.15
+  [23:25:00] [DEBUG] Sell @ 64727.60 qty=11.828 ATR=42.27
+  [23:30:00] [DEBUG] Buy @ 64774.20 qty=11.362 ATR=44.01
+  [23:35:00] [DEBUG] Sell @ 64828.00 qty=9.581 ATR=52.19
+  [23:40:00] [DEBUG] Buy @ 64784.50 qty=9.102 ATR=54.94
+  [23:45:00] [DEBUG] Sell @ 64800.30 qty=9.59 ATR=52.14
+  [23:50:00] [DEBUG] Buy @ 64790.30 qty=9.586 ATR=52.16
+  [23:55:00] [DEBUG] Sell @ 64726.20 qty=9.107 ATR=54.90
+  [00:00:00] [DEBUG] Buy @ 64693.10 qty=9.26 ATR=53.99
+  [00:05:00] [DEBUG] Sell @ 64672.40 qty=8.89 ATR=56.24
+  [00:10:00] [DEBUG] Buy @ 64687.00 qty=8.749 ATR=57.15
+  [00:15:00] [DEBUG] Sell @ 64747.00 qty=8.408 ATR=59.46
+  [00:20:00] [DEBUG] Buy @ 64720.00 qty=8.24 ATR=60.68
+  [00:25:00] [DEBUG] Sell @ 64696.80 qty=8.619 ATR=58.01
+  [00:30:00] [DEBUG] Buy @ 64685.10 qty=8.739 ATR=57.21
+  [00:35:00] [DEBUG] Sell @ 64722.60 qty=8.931 ATR=55.99
+  [00:40:00] [DEBUG] Buy @ 64646.60 qty=9.673 ATR=51.69
+  [00:45:00] [DEBUG] Sell @ 64656.10 qty=10.549 ATR=47.40
+  [00:50:00] [DEBUG] Buy @ 64657.30 qty=11.031 ATR=45.33
