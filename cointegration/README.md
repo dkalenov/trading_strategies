@@ -210,4 +210,4 @@ tests/
 
 ## Disclaimer
 
-The strategy as originally specified lost money after realistic costs. A parameter region exists nearby that comes out close to breakeven on the same data, but it was found by searching, not validated out of sample. Not a signal to trade on.
+The strategy as originally specified lost money after realistic costs. A parameter region exists nearby that comes out close to breakeven on the same data, but it was found by searching, not validated out of sample. Not a signal to trade on
