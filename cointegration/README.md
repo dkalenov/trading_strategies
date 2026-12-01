@@ -31,7 +31,7 @@ Walks forward bar by bar, no lookahead:
 
 - Every 30 bars (5 days, 4h candles), re-screens the universe: Engle-Granger cointegration (p < 0.05), half-life under 200 bars, pair beta vs BTC under 0.1. Hedge ratio fixed at the rescan value until the next one.
 - Every bar, computes a z-score per eligible pair from a trailing 200-bar window.
-- Entry at |z| >= 2, exit at |z| <= 0.5. Sizing splits 5% of capital between the two legs in the ratio 1 : hedge, so the dollar legs reproduce the spread `log(P1) - hedge * log(P2)` that was screened and z-scored (pairs with a non-positive hedge ratio are skipped).
+- Entry at |z| >= 2, exit at |z| <= 0.5. Sizing splits 5% of capital between the two legs in the ratio 1: hedge, so the dollar legs reproduce the spread `log(P1) - hedge * log(P2)` that was screened and z-scored (pairs with a non-positive hedge ratio are skipped).
 
 Added on top, since the original design didn't specify risk management:
 
