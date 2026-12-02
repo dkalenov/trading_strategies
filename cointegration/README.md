@@ -21,7 +21,7 @@ Started from an earlier prototype that scanned for cointegrated pairs but never 
 - **Silent failure even after fixing that.** The hedge ratio was pulled out of an OLS fit with `.iloc[1]`, which only works on a pandas Series. The script fed it numpy arrays, so every call threw `AttributeError`, caught by a bare `except Exception:`, and returned `hedge = nan`. Zero pairs found, always, no error shown.
 - **Double log transform.** The script passed already log-transformed prices into a function that logs its input again internally (confirmed: the matrix was literally named `logmat`). Would've silently produced a wrong hedge ratio if the bug above hadn't masked it first.
 
-There was also no backtest, just a scanner logging a row whenever a rolling window crossed the z-score threshold. No entry/exit tracking, no PnL, no fees.
+There was also no backtest, just a scanner logging a row whenever a rolling window crossed the z-score threshold.No entry/exit tracking, no PnL, no fees.
 
 Fixed in `coint_pairs/stats.py`, with a regression test in `tests/test_stats.py` covering both bugs.
 
