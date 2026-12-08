@@ -144,6 +144,8 @@ AUTO_BLACKLIST_LOOKBACK = 8
 
 ENTRY_CONFIRMATION_DELAY = 5.0
 EXIT_DEBOUNCE_SECONDS = 2.0
+# Dry-run assumes a limit buy filled when the last known price (best bid) is strictly BELOW the order price,
+# i.e. the level was consumed. It does not model queue position, partial fills or slippage on stops.
 MIN_POSITION_HOLD_SECONDS = 3.0
 MIN_REWARD_RISK_RATIO = 1.2
 MAX_SPREAD_PCT = 0.05
@@ -820,6 +822,47 @@ def calculate_density_score(symbol, bid_price, bid_volume, min_density_floor,
     }
 
 
+async def replace_stop_loss(symbol, pos, new_stop, tick_size):
+    """Move the exchange stop-loss to `new_stop` without leaving the position unprotected.
+
+    Binance does not allow two closePosition stops in the same direction, so the old
+    stop has to be cancelled first. If the new one cannot be placed, the old level is
+    restored, and if even that fails the position is closed at market (bypassing the
+    minimum-hold timer). Returns True only if the new stop is in place.
+    """
+    old_id = getattr(pos, 'sl_order_id', None)
+    old_stop = pos.stop_price
+    if old_id:
+        await client.cancel_order(symbol=symbol, orderId=old_id)  # if this fails nothing has changed
+
+    async def _place(price):
+        order = await client.new_order(
+            symbol=symbol, side='SELL', type='STOP_MARKET',
+            stopPrice=utils.round_price(price, tick_size), closePosition='true'
+        )
+        pos.sl_order_id = order.get('orderId')
+
+    for attempt in range(3):
+        try:
+            await _place(new_stop)
+            return True
+        except Exception as e:
+            print(f"[SL replace] {symbol}: placing the new stop failed (attempt {attempt + 1}): {e}", flush=True)
+            await asyncio.sleep(0.2)
+
+    if old_stop is not None:
+        try:
+            await _place(old_stop)
+            print(f"[SL replace] {symbol}: restored the previous stop {old_stop}", flush=True)
+            return False
+        except Exception as e:
+            print(f"[SL replace] {symbol}: could not restore the previous stop: {e}", flush=True)
+    print(f"[SL replace] {symbol}: no stop-loss on the exchange, closing the position now", flush=True)
+    pos.pending_exit_reason = 'protection_lost'
+    asyncio.create_task(close_position(symbol, force=True))
+    return False
+
+
 async def check_and_apply_breakeven(symbol, current_price):
     global positions
     pos = positions.get(symbol)
@@ -857,19 +900,8 @@ async def check_and_apply_breakeven(symbol, current_price):
         # Try updating stop price on Binance
         if not conf.dry_run:
             try:
-                # Cancel old SL
-                if getattr(pos, 'sl_order_id', None):
-                    print(f"[Breakeven] Cancelling old SL order {pos.sl_order_id} on Binance", flush=True)
-                    await client.cancel_order(symbol=symbol, orderId=pos.sl_order_id)
-                # Place new SL order
-                sl_order = await client.new_order(
-                    symbol=symbol,
-                    side='SELL',
-                    type='STOP_MARKET',
-                    stopPrice=utils.round_price(new_stop_price, sym_info.tick_size),
-                    closePosition='true'
-                )
-                pos.sl_order_id = sl_order.get('orderId')
+                if not await replace_stop_loss(symbol, pos, new_stop_price, sym_info.tick_size):
+                    return
                 print(f"[Breakeven] Placed new BE SL order on Binance: ID={pos.sl_order_id}", flush=True)
             except Exception as e:
                 print(f"[Breakeven ERROR] Failed to adjust SL on Binance for {symbol}: {e}", flush=True)
@@ -932,14 +964,8 @@ async def check_and_apply_trailing_stop(symbol, current_price):
             print(f"[Trailing Stage2] {symbol}: price {current_price} >= {TRAILING_STOP_STAGE2_PCT}% trigger. SL: {pos.stop_price} -> {new_stop}", flush=True)
             if not conf.dry_run:
                 try:
-                    if getattr(pos, 'sl_order_id', None):
-                        await client.cancel_order(symbol=symbol, orderId=pos.sl_order_id)
-                    sl_order = await client.new_order(
-                        symbol=symbol, side='SELL', type='STOP_MARKET',
-                        stopPrice=utils.round_price(new_stop, tick_size),
-                        closePosition='true'
-                    )
-                    pos.sl_order_id = sl_order.get('orderId')
+                    if not await replace_stop_loss(symbol, pos, new_stop, tick_size):
+                        return
                 except Exception as e:
                     print(f"[Trailing Stage2 ERROR] {symbol}: {e}", flush=True)
                     return
@@ -982,14 +1008,8 @@ async def check_and_apply_trailing_stop(symbol, current_price):
         print(f"[Trailing Stage1] {symbol}: price {current_price} >= {TRAILING_STOP_TRIGGER_PCT}% trigger. SL: {pos.stop_price} -> {new_stop}", flush=True)
         if not conf.dry_run:
             try:
-                if getattr(pos, 'sl_order_id', None):
-                    await client.cancel_order(symbol=symbol, orderId=pos.sl_order_id)
-                sl_order = await client.new_order(
-                    symbol=symbol, side='SELL', type='STOP_MARKET',
-                    stopPrice=utils.round_price(new_stop, tick_size),
-                    closePosition='true'
-                )
-                pos.sl_order_id = sl_order.get('orderId')
+                if not await replace_stop_loss(symbol, pos, new_stop, tick_size):
+                    return
             except Exception as e:
                 print(f"[Trailing Stage1 ERROR] {symbol}: {e}", flush=True)
                 return
@@ -1018,6 +1038,7 @@ async def check_and_apply_trailing_stop(symbol, current_price):
 
 
 async def auto_blacklist_check(symbol):
+    global conf
     recent = symbol_recent_trades.get(symbol, [])
     if len(recent) < AUTO_BLACKLIST_MIN_TRADES:
         return
@@ -1033,6 +1054,7 @@ async def auto_blacklist_check(symbol):
                 if symbol not in current_blacklist:
                     current_blacklist.append(symbol)
                     await db.config_update(blacklist=','.join(current_blacklist))
+                    conf = await db.load_config()  # apply the new blacklist right away, not only after a manual reload
                     print(f"[Auto-Blacklist] {symbol} added to DB blacklist. Total blacklisted: {len(current_blacklist)}", flush=True)
                     try:
                         prefix = "🤖 [DRY RUN] " if conf.dry_run else ""
@@ -1285,7 +1307,7 @@ async def msg_ticker(ws, msg):
                 print(f"[DEBUG msg_ticker] Проверка позиции {symbol}: цена {current_price}, pos.status={pos.status}, db_ready={getattr(pos, 'db_ready', False)}, entry={pos.entry_price}")
                 if not pos.status:
                     # 1. Проверяем исполнение лимитки на покупку
-                    if current_price <= pos.entry_price:
+                    if current_price < pos.entry_price:
                         # Лимитка исполнена!
                         pos.status = True
                         pos.fill_time = time.time()
@@ -1432,7 +1454,7 @@ async def new_density(symbol, bid_price, bid_volume, ask_volume, num, sent_ns=No
                     if not pos.status:
                         if conf.dry_run:
                             current_price = last_prices.get(symbol)
-                            if current_price and current_price <= pos.entry_price:
+                            if current_price and current_price < pos.entry_price:
                                 # Лимитка исполнена!
                                 pos.status = True
                                 pos.fill_time = time.time()
@@ -1463,7 +1485,7 @@ async def new_density(symbol, bid_price, bid_volume, ask_volume, num, sent_ns=No
                                         pos.pending_exit_task.cancel()
                                         pos.pending_exit_task = None
                                     pos.pending_exit_reason = 'stop_breach_on_density_gone'
-                                    asyncio.create_task(close_position(symbol))
+                                    asyncio.create_task(close_position(symbol, force=True))
                                     return
                             except Exception:
                                 pass
@@ -1487,7 +1509,13 @@ async def new_density(symbol, bid_price, bid_volume, ask_volume, num, sent_ns=No
             pos = positions[symbol]
             if isinstance(pos, Position):
                 # Если у нас запланирован выход по рынку, но плотность вернулась на той же или лучшей цене, отменяем выход
-                if pos.pending_exit_task and not pos.pending_exit_task.done() and bid_price >= pos.density:
+                # Cancel a pending exit only if the safe state is really back: a better price, or the
+                # same price with enough volume. A heartbeat at the same price while the wall is still
+                # eaten must NOT restart the debounce (it would postpone the exit indefinitely).
+                _restored = bid_price > pos.density or (
+                    bid_price == pos.density and
+                    not (pos.density_volume > 0 and bid_volume < pos.density_volume * DENSITY_EATEN_THRESHOLD_PCT))
+                if pos.pending_exit_task and not pos.pending_exit_task.done() and _restored:
                     print(f"WebSocket плотность по {symbol} вернулась на цене {bid_price}! Отменяем дебаунс выхода.", flush=True)
                     pos.pending_exit_task.cancel()
                     pos.pending_exit_task = None
@@ -1497,7 +1525,7 @@ async def new_density(symbol, bid_price, bid_volume, ask_volume, num, sent_ns=No
                 if not pos.status and pos.density != bid_price:
                     if conf.dry_run:
                         current_price = last_prices.get(symbol)
-                        if current_price and current_price <= pos.entry_price:
+                        if current_price and current_price < pos.entry_price:
                             # Лимитка исполнена!
                             pos.status = True
                             pos.fill_time = time.time()
@@ -1544,7 +1572,7 @@ async def new_density(symbol, bid_price, bid_volume, ask_volume, num, sent_ns=No
                                     pos.pending_exit_task.cancel()
                                     pos.pending_exit_task = None
                                 pos.pending_exit_reason = 'stop_breach_on_density_shift'
-                                asyncio.create_task(close_position(symbol))
+                                asyncio.create_task(close_position(symbol, force=True))
                                 return
                         except Exception:
                             pass
@@ -1552,13 +1580,6 @@ async def new_density(symbol, bid_price, bid_volume, ask_volume, num, sent_ns=No
                         pos.pending_exit_reason = 'density_shift_down'
                         print(f"WebSocket density for {symbol} moved down ({pos.density} -> {bid_price}). Scheduling market exit with debounce.", flush=True)
                         pos.pending_exit_task = asyncio.create_task(delayed_exit(symbol, pos))
-                    return
-                    # Если плотность сместилась вниз, выходим немедленно, отменяя запланированный дебаунс если он был
-                    if pos.pending_exit_task:
-                        pos.pending_exit_task.cancel()
-                        pos.pending_exit_task = None
-                    print(f"WebSocket плотность по {symbol} сместилась вниз ({pos.density} -> {bid_price})! Выходим по рынку для защиты.")
-                    asyncio.create_task(close_position(symbol))
                     return
                 elif pos.status and bid_price > pos.density:
                     # Если плотность сместилась вверх, обновляем ее значение для подтягивания защиты
@@ -2166,7 +2187,6 @@ async def open_position(symbol, bid_price, atr=None):
             clear_pending_entry(symbol)
             pending_entry_lock.discard(symbol)
             return
-            return
 
         # получаем информацию о паре
         sym_info = all_symbols.get(symbol)
@@ -2336,6 +2356,16 @@ async def msg_userdata(ws, msg):
             side = o.get('S')
             order_type = o.get('o')
             symbol = o.get('s')
+            if status in ('CANCELED', 'EXPIRED') and side == 'BUY' and order_type == 'LIMIT':
+                pos_c = positions.get(symbol)
+                filled_qty = float(o.get('z', 0) or 0)
+                if isinstance(pos_c, Position) and filled_qty > 0 and not getattr(pos_c, 'protection_placed', False):
+                    pos_c.status = True
+                    pos_c.qty = filled_qty
+                    pos_c.quantity = filled_qty
+                    pos_c.protection_placed = True
+                    print(f"[Partial fill] {symbol}: entry order cancelled with {filled_qty} filled, placing TP/SL", flush=True)
+                    asyncio.create_task(set_stop_take(pos_c.symbol, pos_c.entry_price, filled_qty, getattr(pos_c, 'atr', None)))
             if status in ('FILLED', 'PARTIALLY_FILLED'):
                 state = positions.get(symbol)
                 if state and not isinstance(state, Position):
@@ -2369,6 +2399,25 @@ async def msg_userdata(ws, msg):
                     pos.status = True
                     if not getattr(pos, 'fill_time', 0.0):
                         pos.fill_time = time.time()
+                    # Realized PnL: 'rp' belongs to ONE fill, so an exit made of several partial fills
+                    # must be summed (each trade id only once, in case an event is delivered twice).
+                    if side == 'SELL':
+                        seen = pos.__dict__.setdefault('seen_exit_trade_ids', set())
+                        trade_id_ = o.get('t')
+                        if trade_id_ is None or trade_id_ not in seen:
+                            if trade_id_ is not None:
+                                seen.add(trade_id_)
+                            pos.realized_pnl = getattr(pos, 'realized_pnl', 0.0) + float(o.get('rp', 0) or 0)
+                            pos.realized_pnl_events = getattr(pos, 'realized_pnl_events', 0) + 1
+                    # Partial fill of the ENTRY order: stop trying to fill the rest and protect what we hold.
+                    if status == 'PARTIALLY_FILLED' and side == 'BUY' and order_type == 'LIMIT':
+                        pos.qty = float(o.get('z', 0) or 0)
+                        if pos.qty > 0:
+                            pos.quantity = pos.qty
+                        if not getattr(pos, 'partial_handled', False):
+                            pos.partial_handled = True
+                            print(f"[Partial fill] {symbol}: {pos.qty} filled, cancelling the rest of the entry order and protecting the filled part", flush=True)
+                            asyncio.create_task(cancel_limit(symbol, pos.order_id))
                     # определяем в чем начислена комиссия
                     comm_asset = o.get('N')
                     comm_amount = float(o.get('n', 0))
@@ -2386,8 +2435,10 @@ async def msg_userdata(ws, msg):
                             pos.qty = float(o.get('z', 0))
                             if pos.qty > 0:
                                 pos.quantity = pos.qty
-                            # создаем задачу выставления тейка и стопа
-                            asyncio.create_task(set_stop_take(pos.symbol, pos.entry_price, pos.quantity, getattr(pos, 'atr', None)))
+                            # place TP/SL once (the partial-fill path may already have done it)
+                            if not getattr(pos, 'protection_placed', False):
+                                pos.protection_placed = True
+                                asyncio.create_task(set_stop_take(pos.symbol, pos.entry_price, pos.quantity, getattr(pos, 'atr', None)))
                         # если исполнился ордер на выход из позиции
                         elif side == 'SELL':
                             # закрываем позицию
@@ -2534,7 +2585,11 @@ async def trade_closed(msg, pos):
         # записываем время закрытия позиции
         trade.close_time = utils.get_ts()
         # считаем прибыль или убыток (используем rp - realized profit пришедший от биржи)
-        trade.profit = float(msg.get('rp', 0)) - pos.commission
+        if getattr(pos, 'realized_pnl_events', 0) > 0:
+            realized = pos.realized_pnl  # sum over all exit fills
+        else:
+            realized = float(msg.get('rp', 0))  # synthetic (dry-run) close messages
+        trade.profit = realized - pos.commission
         # определяем тип закрытия и обновляем статус
         is_limit_exit = False
         msg_order_type = msg.get('o')
@@ -2683,7 +2738,7 @@ async def check_positions():
                                     
                                     if not pos.status:
                                         # 1. Проверяем исполнение лимитки на покупку
-                                        if current_price <= pos.entry_price:
+                                        if current_price < pos.entry_price:
                                             pos.status = True
                                             pos.fill_time = time.time()
                                             pos.commission = pos.entry_price * pos.quantity * 0.0002
@@ -2771,7 +2826,7 @@ async def cancel_limit(symbol, order_id):
         # Проверяем, не успела ли цена дойти до лимитки в симуляции
         current_price = last_prices.get(symbol)
         if pos := positions.get(symbol):
-            if isinstance(pos, Position) and current_price and current_price <= pos.entry_price:
+            if isinstance(pos, Position) and current_price and current_price < pos.entry_price:
                 # Исполняем лимитку вместо отмены!
                 pos.status = True
                 pos.fill_time = time.time()
@@ -2891,10 +2946,11 @@ async def get_coins():
 
 # функция для закрытия позиции
 # функция для закрытия позиции
-async def close_position(symbol, limit_first=False):
-    # Защитный таймер: минимальное время удержания позиции 3 секунды
+async def close_position(symbol, limit_first=False, force=False):
+    # Protective timer: minimum hold time of 3 seconds (avoids fee churn). It never applies to
+    # emergency exits (force=True), e.g. when the stop-loss has been lost.
     import time
-    if symbol and symbol in positions:
+    if not force and symbol and symbol in positions:
         pos = positions[symbol]
         if isinstance(pos, Position) and pos.status:
             elapsed = time.time() - getattr(pos, 'fill_time', 0.0)
