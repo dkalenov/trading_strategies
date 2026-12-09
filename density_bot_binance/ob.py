@@ -219,6 +219,12 @@ def _park_active_density(symbol, current_time):
     }
 
 
+def _delta_ratio(buy_vol_5s, sell_vol_5s):
+    if sell_vol_5s > 0:
+        return buy_vol_5s / sell_vol_5s
+    return 999.0 if buy_vol_5s > 0 else 1.0
+
+
 def _emit_density(symbol, price, volume, ask_vol, num, event_time, metrics,
                   lifetime_sec, refill_count, refill_ratio, absorption_ratio,
                   buy_vol_5s, sell_vol_5s, opportunity,
@@ -244,9 +250,11 @@ def _emit_density(symbol, price, volume, ask_vol, num, event_time, metrics,
         metrics.get("microprice_edge_pct", 0.0),
         metrics.get("spread_pct", 0.0),
         opportunity.get("distance_pct", 0.0),
-        opportunity.get("absorption_ratio", 0.0),
-        opportunity.get("refill_count", 0),
-        opportunity.get("lifetime_sec", 0.0),
+        # These three must line up with new_density(..., density_ratio,
+        # wall_to_ask_ratio, delta_ratio, ...) in main.py (checked by tests/test_ipc_schema.py).
+        0.0,  # density_ratio: not produced by ob.py
+        (volume / ask_vol) if volume and ask_vol and ask_vol > 0 else 0.0,  # wall_to_ask_ratio
+        _delta_ratio(buy_vol_5s, sell_vol_5s),  # delta_ratio = buy flow / sell flow, as in _trade_flow
         bounce_buy_volume,
         bounce_confirmed,
     ))
