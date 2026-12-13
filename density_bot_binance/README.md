@@ -100,6 +100,3 @@ By step 3, an HFT firm has already completed steps 1-4 and exited its position.
 
 Python 3.10+, SQLAlchemy + asyncpg, aiogram 3.x, aiohttp, ujson, websocket-client
 
-## License
-
-MIT
