@@ -96,7 +96,4 @@ By step 3, an HFT firm has already completed steps 1-4 and exited its position.
 | `utils.py` | Utilities |
 | `config.ini.example` | Config template |
 
-## Tech Stack
-
-Python 3.10+, SQLAlchemy + asyncpg, aiogram 3.x, aiohttp, ujson, websocket-client
 
