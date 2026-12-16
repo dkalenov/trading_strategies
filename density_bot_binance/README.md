@@ -83,7 +83,7 @@ By step 3, an HFT firm has already completed steps 1-4 and exited its position.
 
 **Time-stop** - Some trades lasted minutes instead of seconds, and the longer a trade was held, the worse it performed. Short-duration trades (<60s) were profitable, while long-duration trades (>3min) generated all the losses. The 5-10 minute bucket was the worst. A hard time-stop at 60-120 seconds would have significantly improved results. This is the lowest-hanging fruit.
 
-**Time-of-day pattern** - There was a pattern of higher win rates during late Asia session and Europe-US overlap. The Asia-Europe transition was consistently unprofitable - high spread, low liquidity, maximum manipulation on altcoins. However, the sample size per session was too small to draw confident conclusions. This could be explored further with more data.
+**Time-of-day pattern** - There was a pattern of higher win rates during late Asia session and Europe - US overlap. The Asia-Europe transition was consistently unprofitable - high spread, low liquidity, maximum manipulation on altcoins. However, the sample size per session was too small to draw confident conclusions. This could be explored further with more data.
 
 ## Project Structure
 
