@@ -94,6 +94,5 @@ By step 3, an HFT firm has already completed steps 1-4 and exited its position.
 | `db.py` | PostgreSQL ORM (SQLAlchemy) |
 | `tg.py` | Telegram notifications |
 | `utils.py` | Utilities |
-| `config.ini.example` | Config template |
 
 
