@@ -93,6 +93,6 @@ By step 3, an HFT firm has already completed steps 1-4 and exited its position.
 | `ob.py` | Orderbook processing, WebSocket connections |
 | `db.py` | PostgreSQL ORM (SQLAlchemy) |
 | `tg.py` | Telegram notifications |
-| `utils.py` | Utilities |
+
 
 
