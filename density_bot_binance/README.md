@@ -90,7 +90,7 @@ By step 3, an HFT firm has already completed steps 1-4 and exited its position.
 | File | Description |
 |------|-------------|
 | `main.py` | Trading logic, position management, filters |
-| `ob.py` | Orderbook processing, WebSocket connections |
+
 
 
 
