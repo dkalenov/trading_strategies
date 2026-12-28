@@ -87,7 +87,6 @@ By step 3, an HFT firm has already completed steps 1-4 and exited its position.
 
 ## Project Structure
 
-| File | Description |
 
 
 
