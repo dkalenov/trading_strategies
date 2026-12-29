@@ -85,7 +85,6 @@ By step 3, an HFT firm has already completed steps 1-4 and exited its position.
 
 **Time-of-day pattern** - There was a pattern of higher win rates during late Asia session and Europe - US overlap. The Asia-Europe transition was consistently unprofitable - high spread, low liquidity, maximum manipulation on altcoins. However, the sample size per session was too small to draw confident conclusions. This could be explored further with more data.
 
-## Project Structure
 
 
 
