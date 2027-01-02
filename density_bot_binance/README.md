@@ -66,6 +66,7 @@ By step 3, an HFT firm has already completed steps 1-4 and exited its position.
 | **This bot (measured)** | **~100ms** | **Python asyncio, aiohttp, public internet** |
 | Browser trader | 300-1000ms | REST API, browser overhead |
 
+
 ## What Would Actually Be Needed
 
 **Without rewriting in C++:**
